@@ -24,7 +24,7 @@ h2{font:300 15px Jost,system-ui;color:var(--soft);margin:14px 0 6px}
 #planes button{display:flex;justify-content:space-between;text-align:left;border-radius:14px;padding:10px 16px}
 #planes small{display:block;color:var(--soft)}
 .row{display:flex;flex-wrap:wrap;gap:6px}
-#vol label{display:flex;justify-content:space-between;gap:12px}#vol input{width:55%;accent-color:#fff}
+#vol label,#traffic label{display:flex;justify-content:space-between;gap:12px}#vol input,#traffic input{width:55%;accent-color:#fff}
 #set,#back{margin-top:10px;width:100%}
 footer{font-size:13px;color:var(--soft);margin-top:10px}#menu p{margin:10px 0 0}#menu{padding-top:20px!important;padding-bottom:16px!important}
 #where{position:fixed;left:24px;top:calc(20px + env(safe-area-inset-top,0px));font-size:18px;color:var(--soft)}
@@ -45,7 +45,7 @@ h1{font-weight:200}
 <div id="load"><h1>zen flight</h1><p>drawing the hills…</p></div>
 <div id="settings" hidden><h1>settings</h1>
 <h2>season</h2><div class="row" id="seas"></div><h2>weather</h2><div class="row" id="wthr"></div>
-<h2>sound</h2><div id="vol"></div><h2>quality</h2><div class="row" id="qual"></div>
+<h2>sound</h2><div id="vol"></div><h2>air traffic</h2><div id="traffic"></div><h2>quality</h2><div class="row" id="qual"></div>
 <h2>controls</h2><p id="keys">S / ↓ climb, W / ↑ dive, A D / ← → bank<br>E Q throttle, F autopilot, C cockpit (drag to look), H hide dashboard<br>V watch traffic, R restart, Esc menu</p>
 <button id="back">back</button></div>
 <div id="menu">
@@ -56,7 +56,7 @@ h1{font-weight:200}
 <button id="go">fly</button>
 <button id="set">settings</button>
 <p>find cities, airfields and balloons to fill your journal.</p>
-<footer>zen flight, version 2.0</footer>
+<footer>zen flight, version 2.1</footer>
 
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -525,15 +525,18 @@ const models=types.map(t=>{const keep=[plane,kind,prop];plane=null;kind=t;build(
 function fields(x,z,r=2){const out=[];const a=Math.round(x/GS),b=Math.round(z/GS);for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){const n=node(a+i,b+j);if(n.t==1)out.push(n)}return out.length<2&&r<6?fields(x,z,r+1):out}
 const V3=(x,y,z)=>new T.Vector3(x,y,z),line3=a=>{const p=new T.CurvePath();for(let i=1;i<a.length;i++)p.add(new T.LineCurve3(a[i-1],a[i]));return p};
 function trip(f,A,from){const list=fields(A.x,A.z).filter(n=>n!==A),B=list[Math.random()*list.length|0],ya=A.e+2.4,yb=B.e+2.4;
-const taxi=[from||V3(A.x+90,ya,A.z+300-f.id*70),V3(A.x+90,ya,A.z+430),V3(A.x,ya,A.z+470)];if(from)taxi.splice(1,0,V3(A.x+90,ya,from.z));
+const taxi=[from||V3(A.x+90,ya,A.z+300-(f.id%6)*70),V3(A.x+90,ya,A.z+430),V3(A.x,ya,A.z+470)];if(from)taxi.splice(1,0,V3(A.x+90,ya,from.z));
 const air=[V3(A.x,ya,A.z+470),V3(A.x,ya,A.z+150),V3(A.x,ya+4,A.z-200),V3(A.x,ya+170,A.z-1500)],s0=V3(A.x,0,A.z-2600),s1=V3(B.x,0,B.z+3000),n=Math.ceil(s0.distanceTo(s1)/800);
-for(let i=0;i<=n;i++){const q=s0.clone().lerp(s1,i/n);q.y=Math.max(height(q.x,q.z)+230,360+f.id*35);air.push(q)}
+for(let i=0;i<=n;i++){const q=s0.clone().lerp(s1,i/n);q.y=Math.max(height(q.x,q.z)+230,360+(f.id%6)*35);air.push(q)}
 air.push(V3(B.x,yb+160,B.z+1700),V3(B.x,yb+45,B.z+800),V3(B.x,yb,B.z+420),V3(B.x,yb,B.z+100),V3(B.x,yb,B.z-300));
 const c=new T.CatmullRomCurve3(air,false,"centripetal");c.arcLengthDivisions=500;
 Object.assign(f,{A,B,taxi:line3(taxi),air:c,d:0,phase:0,wait:4+Math.random()*25});f.L=[f.taxi.getLength(),c.getLength()];f.pos.copy(taxi[0])}
-const flights=Array.from({length:6},(_,id)=>({id,type:id%3,pos:V3(0,0,0),yaw:0,pitch:0,bank:0,mesh:null}));
+const flights=[];
 function respawn(f,first){const p=plane.position,list=fields(p.x,p.z),A=first&&!f.id?node(0,0):list[Math.random()*list.length|0];trip(f,A);if(first&&f.id){f.phase=1;f.d=f.L[1]*(.1+Math.random()*.8);f.air.getPointAt(f.d/f.L[1],f.pos)}}
 let ready=false,watch=false;const tan=V3(0,0,0),npcBox=new T.Sphere(V3(0,0,0),20);
+function setPlanes(n){while(flights.length<n){const id=flights.length,f={id,type:id%3,pos:V3(0,0,0),yaw:0,pitch:0,bank:0,mesh:null};flights.push(f);if(ready)respawn(f,true)}
+while(flights.length>n){const f=flights.pop();if(f.mesh)S.remove(f.mesh)}if(watch>n)watch=0;$("count").textContent=n}
+{const l=document.createElement("label"),v=pref.planes??6;l.innerHTML=`<span>planes: <b id="count"></b></span><input type="range" min="0" max="18" value="${v}">`;l.lastChild.oninput=e=>{pref.planes=+e.target.value;setPlanes(pref.planes);save()};$("traffic").append(l);setPlanes(v)}
 function npc(dt){if(!ready){ready=true;flights.forEach(f=>respawn(f,true))}const p=plane.position;fr.setFromProjectionMatrix(pm4.multiplyMatrices(C.projectionMatrix,C.matrixWorldInverse));
 flights.forEach((f,i)=>{const t=types[f.type];
 if(f.wait>0)f.wait-=dt;else{const taxi=f.phase==0,path=taxi?f.taxi:f.air,L=f.L[f.phase],v=taxi?9:Math.max(5,Math.min(t.max*.6,9+f.d*.1,7+(L-f.d)*.085));f.d=Math.min(L,f.d+v*dt);const u=f.d/L;
@@ -544,7 +547,7 @@ const dist=f.pos.distanceTo(p);if(dist>22000&&!(watch&&i==watch-1))respawn(f);
 npcBox.center.copy(f.pos);const seen=(dist<4500&&fr.intersectsSphere(npcBox))||watch==i+1;
 if(seen&&!f.mesh){f.mesh=models[f.type].clone();S.add(f.mesh)}else if(!seen&&f.mesh){S.remove(f.mesh);f.mesh=null}
 if(f.mesh){f.mesh.position.copy(f.pos);f.mesh.rotation.set(f.pitch,f.yaw,-f.bank,"YXZ");const pr=f.mesh.getObjectByName("prop");if(pr)pr.rotation.z+=dt*30}})}
-function toggleWatch(){if(watch){watch=0;return note("back in your own seat.",2)}let best=1e9;flights.forEach((f,i)=>{const d=f.pos.distanceTo(plane.position);if(d<best){best=d;watch=i+1}});const f=flights[watch-1];setAuto(true);note("watching a "+about[f.type][0]+" bound for "+f.B.name+". V to return.",6)}
+function toggleWatch(){if(watch){watch=0;return note("back in your own seat.",2)}if(!flights.length)return note("no other planes are flying.",2);let best=1e9;flights.forEach((f,i)=>{const d=f.pos.distanceTo(plane.position);if(d<best){best=d;watch=i+1}});const f=flights[watch-1];setAuto(true);note("watching a "+about[f.type][0]+" bound for "+f.B.name+". V to return.",6)}
 function watchCam(){const f=flights[watch-1],d=f.type==1?48:28;C.position.set(f.pos.x+Math.sin(f.yaw+.5)*d,f.pos.y+8,f.pos.z+Math.cos(f.yaw+.5)*d);C.lookAt(f.pos);if(cab)cab.visible=false;plane.visible=true}
 function where(){const p=plane.position,n=nodeAt(p.x,p.z),d=Math.hypot(n.x-p.x,n.z-p.z);$("where").textContent=d<600?"over "+n.name:n.name+", "+(d/1000).toFixed(1)+" km"}
 var comp;season();quality();
@@ -584,4 +587,3 @@ sky.position.copy(C.position);if(night>.5&&Q.bloom)comp.render();else R.render(S
 requestAnimationFrame(loop);
 requestAnimationFrame(()=>requestAnimationFrame(()=>$("load").classList.add("done")));
 </script></body></html>
-
